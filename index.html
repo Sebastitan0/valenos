@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ValenOS</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#151b23;
+    --panel2:#1c2430;
+    --line:#2a3442;
+    --text:#edf2f7;
+    --muted:#9aa7b6;
+    --accent:#8ea7ff;
+    --accent2:#c99cff;
+    --good:#7bd7aa;
+    --danger:#ff8fa3;
+    --shadow:0 18px 50px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#080b10;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  body{
+    min-height:100vh;
+    overflow-x:hidden;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(142,167,255,.16), transparent 28%),
+      radial-gradient(circle at 85% 20%, rgba(201,156,255,.12), transparent 25%),
+      linear-gradient(180deg,#0b0f15,#111823 55%,#0d1117);
+  }
+  button{font:inherit}
+  .screen{min-height:100vh;display:none}
+  .screen.active{display:flex}
+  #boot{
+    align-items:center;justify-content:center;flex-direction:column;padding:28px;text-align:center
+  }
+  .logo{
+    width:90px;height:90px;border-radius:24px;
+    display:grid;place-items:center;font-size:42px;font-weight:800;
+    background:linear-gradient(145deg,rgba(142,167,255,.22),rgba(201,156,255,.22));
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow:var(--shadow);
+    margin-bottom:22px;
+  }
+  .boot-title{font-size:32px;font-weight:800;letter-spacing:.2px}
+  .boot-sub{color:var(--muted);margin-top:8px}
+  .loader{width:min(320px,80vw);height:8px;background:#1b2430;border-radius:999px;overflow:hidden;margin-top:28px;border:1px solid #263241}
+  .loader span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:load 2.8s ease forwards}
+  @keyframes load{to{width:100%}}
+  .boot-msg{margin-top:12px;color:#b9c4d0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+
+  #desktop{flex-direction:column}
+  .topbar{
+    height:46px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;background:rgba(11,15,21,.78);backdrop-filter:blur(16px);
+    border-bottom:1px solid rgba(255,255,255,.05);position:sticky;top:0;z-index:5
+  }
+  .brand{font-weight:750;letter-spacing:.2px}
+  .status{display:flex;gap:10px;color:#c5ced8;font-size:13px;align-items:center}
+  .desktop-area{flex:1;padding:22px 16px 90px;max-width:860px;width:100%;margin:0 auto}
+  .hero{
+    padding:20px;border-radius:22px;background:linear-gradient(145deg,rgba(24,33,46,.92),rgba(18,24,34,.92));
+    border:1px solid rgba(255,255,255,.07);box-shadow:var(--shadow);margin-bottom:20px;
+  }
+  .hero small{color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-size:11px}
+  .hero h1{margin:8px 0 7px;font-size:30px}
+  .hero p{margin:0;color:#c9d3dd;line-height:1.55}
+  .apps{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:14px;
+  }
+  .app{
+    appearance:none;border:0;background:transparent;color:var(--text);padding:0;text-align:center;cursor:pointer;
+  }
+  .icon{
+    width:72px;height:72px;border-radius:20px;margin:0 auto 8px;
+    display:grid;place-items:center;font-size:31px;
+    background:linear-gradient(145deg,#1e2936,#141b24);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow:0 10px 24px rgba(0,0,0,.25);
+    transition:.18s transform,.18s border-color;
+  }
+  .app:active .icon{transform:scale(.95)}
+  .app:hover .icon{transform:translateY(-2px);border-color:rgba(142,167,255,.35)}
+  .app span{display:block;font-size:13px;color:#dbe4ee}
+  .dock{
+    position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
+    display:flex;gap:10px;padding:10px 12px;border-radius:22px;
+    background:rgba(19,26,36,.78);backdrop-filter:blur(18px);
+    border:1px solid rgba(255,255,255,.08);box-shadow:var(--shadow);z-index:7
+  }
+  .dock button{
+    width:48px;height:48px;border-radius:15px;border:1px solid rgba(255,255,255,.07);
+    background:#151d27;color:#fff;font-size:23px;cursor:pointer
+  }
+
+  .modal{
+    position:fixed;inset:0;background:rgba(4,7,11,.65);backdrop-filter:blur(8px);
+    display:none;align-items:flex-end;justify-content:center;z-index:20;padding:12px;
+  }
+  .modal.show{display:flex}
+  .window{
+    width:min(720px,100%);max-height:86vh;overflow:auto;border-radius:24px 24px 18px 18px;
+    background:linear-gradient(180deg,#18212c,#111821);
+    border:1px solid rgba(255,255,255,.09);box-shadow:0 28px 80px rgba(0,0,0,.5);
+    animation:up .24s ease;
+  }
+  @keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+  .winbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.06);position:sticky;top:0;background:rgba(24,33,44,.94);backdrop-filter:blur(12px);z-index:2}
+  .wintitle{font-weight:750}
+  .close{border:0;background:#263240;color:#fff;width:34px;height:34px;border-radius:10px;font-size:20px;cursor:pointer}
+  .content{padding:18px}
+  .card{padding:16px;border-radius:18px;background:#18212b;border:1px solid rgba(255,255,255,.06);margin-bottom:12px}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;color:#c8d2dc;line-height:1.58}
+  .badge{display:inline-block;padding:5px 9px;border-radius:999px;background:#202c3a;color:#bcd0ff;font-size:11px;margin-bottom:10px}
+  .timeline{position:relative;padding-left:20px}
+  .timeline:before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:#2a3850}
+  .event{position:relative;margin-bottom:18px}
+  .event:before{content:"";position:absolute;left:-19px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(142,167,255,.12)}
+  .event strong{display:block;margin-bottom:4px}
+  .event p{margin:0;color:#bfcad5;line-height:1.5}
+  .diag{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0d131b;border-radius:16px;padding:16px;border:1px solid #253040;line-height:1.8;font-size:13px
+  }
+  .ok{color:var(--good)}
+  .warn{color:#ffd98c}
+  .hot{color:#ff9fb0}
+  .note{
+    padding:18px;border-radius:18px;background:linear-gradient(145deg,rgba(142,167,255,.10),rgba(201,156,255,.08));
+    border:1px solid rgba(255,255,255,.08);line-height:1.7;color:#e7edf5
+  }
+  .bigline{font-size:22px;font-weight:780;line-height:1.35;margin-bottom:12px}
+  .secret-btn{
+    width:100%;border:1px solid rgba(142,167,255,.28);background:#1a2431;color:#fff;padding:13px 16px;border-radius:14px;cursor:pointer;margin-top:8px
+  }
+  .secret{
+    display:none;margin-top:14px;padding:16px;border-radius:16px;background:#0f151d;border:1px dashed #394b65;color:#dce6f1;line-height:1.65
+  }
+  .secret.show{display:block}
+  .future-lock{
+    text-align:center;padding:26px 12px
+  }
+  .lock{font-size:46px;margin-bottom:12px}
+  .future-lock h2{margin:0 0 10px}
+  .future-lock p{color:#c5d0db;line-height:1.6}
+  .terminal{
+    background:#091017;border:1px solid #233141;border-radius:16px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px
+  }
+  .term-output{min-height:180px;white-space:pre-wrap;line-height:1.55;color:#cdd8e4}
+  .term-row{display:flex;gap:8px;margin-top:10px}
+  .prompt{color:var(--good);padding-top:9px}
+  .term-input{
+    flex:1;background:transparent;border:0;border-bottom:1px solid #2b3949;color:#fff;padding:8px;outline:none;font:inherit
+  }
+  .tiny{color:var(--muted);font-size:12px}
+  .signature{margin-top:16px;color:#bac7d4;font-style:italic}
+  .heart-core{
+    width:110px;height:110px;margin:12px auto 22px;display:grid;place-items:center;
+    border-radius:28px;background:radial-gradient(circle at 35% 30%,#d5ddff,#a594ff 45%,#6d79d9 75%);
+    box-shadow:0 0 55px rgba(142,167,255,.35);font-size:50px;animation:pulse 2.3s infinite
+  }
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+  @media(min-width:700px){
+    .apps{grid-template-columns:repeat(5,1fr)}
+    .modal{align-items:center}
+    .window{border-radius:24px}
+  }
+</style>
+</head>
+<body>
+
+<section id="boot" class="screen active">
+  <div class="logo">V</div>
+  <div class="boot-title">ValenOS</div>
+  <div class="boot-sub">Iniciando sistema personalizado...</div>
+  <div class="loader"><span></span></div>
+  <div id="bootMsg" class="boot-msg">Cargando recuerdos...</div>
+</section>
+
+<section id="desktop" class="screen">
+  <div class="topbar">
+    <div class="brand">ValenOS</div>
+    <div class="status"><span id="clock">--:--</span><span>◉</span><span>100%</span></div>
+  </div>
+
+  <main class="desktop-area">
+    <div class="hero">
+      <small>Sesión iniciada</small>
+      <h1>Hola, Valen 🤍</h1>
+      <p>Este sistema fue programado con una cantidad poco responsable de cariño, recuerdos y ganas de hacerte sonreír.</p>
+    </div>
+
+    <div class="apps">
+      <button class="app" data-open="memories"><div class="icon">🗂️</div><span>Recuerdos</span></button>
+      <button class="app" data-open="diagnostic"><div class="icon">🧪</div><span>Diagnóstico</span></button>
+      <button class="app" data-open="notes"><div class="icon">📝</div><span>Notas</span></button>
+      <button class="app" data-open="salchi"><div class="icon">🐶</div><span>Salchichita.app</span></button>
+      <button class="app" data-open="wish1111"><div class="icon">11:11</div><span>Deseo.exe</span></button>
+      <button class="app" data-open="future"><div class="icon">🔒</div><span>Próximamente</span></button>
+      <button class="app" data-open="heart"><div class="icon">💾</div><span>Corazón.exe</span></button>
+      <button class="app" data-open="whyvalen"><div class="icon">♡</div><span>Por qué tú</span></button>
+      <button class="app" data-open="randomlove"><div class="icon">✉️</div><span>Ábreme</span></button>
+      <button class="app" data-open="terminal"><div class="icon">⌨️</div><span>Terminal</span></button>
+    </div>
+  </main>
+
+  <div class="dock">
+    <button data-open="heart" aria-label="Corazón">♡</button>
+    <button data-open="memories" aria-label="Recuerdos">✦</button>
+    <button data-open="notes" aria-label="Notas">✎</button>
+  </div>
+</section>
+
+<div class="modal" id="memories">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">🗂️ Registro de incidentes</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="timeline">
+        <div class="event">
+          <strong>Incidente #001 — “Amooo”</strong>
+          <p>Se detectó una reacción extremadamente positiva a cierto nivel de coqueteo. El administrador decidió guardar la evidencia.</p>
+        </div>
+        <div class="event">
+          <strong>Incidente #002 — “Mi hombre que no es mi hombre”</strong>
+          <p>Frase registrada como sospechosamente peligrosa para la estabilidad emocional del sistema.</p>
+        </div>
+        <div class="event">
+          <strong>Incidente #003 — Llamadas para dormir</strong>
+          <p>El sistema descubrió que a veces no hace falta hablar demasiado para sentir compañía.</p>
+        </div>
+        <div class="event">
+          <strong>Incidente #004 — “Tu lugar seguro”</strong>
+          <p>Archivo marcado como importante. Prioridad: máxima.</p>
+        </div>
+        <div class="event">
+          <strong>Incidente #005 — 11:11</strong>
+          <p>Dos personas pidiendo un deseo al mismo tiempo, sospechando que era el mismo… y sin atreverse a decirlo todavía.</p>
+        </div>
+        <div class="event">
+          <strong>Incidente #006 — Nuestro salchichita</strong>
+          <p>Proyecto aún no ejecutado. Estado actual: peligrosamente adorable.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="diagnostic">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">🧪 Diagnóstico del sistema</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="diag">
+<span class="ok">[OK]</span> Sonreír al ver tu nombre ............ ACTIVO
+<span class="ok">[OK]</span> Querer contarte cualquier bobada .... ACTIVO
+<span class="ok">[OK]</span> Extrañarte cuando estás lejos ........ ACTIVO
+<span class="warn">[!]</span> Pensarte más de lo recomendado ....... ELEVADO
+<span class="hot">[!!]</span> Ganas de coquetearte .................. CRÍTICO
+
+Diagnóstico final:
+Caso irreversible.
+
+Paciente: Sebastián
+Causa probable: Valen 🤍
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="notes">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">📝 Notas privadas</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="note">
+        <div class="bigline">No sé exactamente en qué momento te volviste tan importante para mí.</div>
+        Tal vez fue entre nuestras conversaciones, las llamadas, las bobadas, los mensajes de madrugada o todos esos momentos pequeños que terminaron significando mucho más de lo que parecían.
+        <br><br>
+        Solo sé que llegaste a mi vida y, sin hacer demasiado ruido, empezaste a hacerla un poquito más bonita.
+        <br><br>
+        Y no hice esto para pedirte nada. Solo quería recordarte, de una forma muy mía, lo especial que eres para mí.
+        <div class="signature">— Sebas</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="salchi">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">🐶 Salchichita.app</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="card">
+        <span class="badge">Proyecto compartido</span>
+        <h3>Estado del proyecto</h3>
+        <p>Nombre: pendiente<br>Color: pendiente<br>Nivel de consentimiento: absurdamente alto<br>Probabilidad de ser el perro más consentido del mundo: 100%</p>
+      </div>
+      <div class="card">
+        <h3>Asignación de responsabilidades</h3>
+        <p>Valen: consentirlo demasiado.<br>Sebas: decir que no lo va a consentir… y terminar consintiéndolo igual.</p>
+      </div>
+      <div class="card">
+        <h3>Nota técnica</h3>
+        <p>Nadie sabe cuándo llegará. Pero cuando llegue, va a tener dos personas peleándose por quién lo quiere más.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal" id="wish1111">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">✨ Deseo.exe — 11:11</div><button class="close">×</button></div>
+    <div class="content">
+      <div style="text-align:center;padding:10px 0 18px">
+        <div style="font-size:48px;font-weight:850;letter-spacing:3px;margin-bottom:8px">11:11</div>
+        <div class="tiny">Pide un deseo.</div>
+      </div>
+
+      <div class="card">
+        <span class="badge">Archivo compartido</span>
+        <h3>Había una pequeña tradición...</h3>
+        <p>Cada vez que eran las 11:11, los dos pedíamos un deseo. Nunca lo decíamos en voz alta, porque se suponía que así no se cumplía.</p>
+      </div>
+
+      <div class="card">
+        <h3>Pero había sospechas 🤨</h3>
+        <p>Los dos empezamos a sospechar que, tal vez, estábamos pidiendo exactamente lo mismo.</p>
+      </div>
+
+      <button class="secret-btn" id="wishBtn">Descubrir el deseo</button>
+      <div class="secret" id="wishMsg">
+        <div class="bigline">Al final sí era el mismo.</div>
+        Un beso. 🤍
+        <br><br>
+        Y lo más bonito es que esta vez 11:11 sí cumplió el deseo.
+        <br><br>
+        <span class="tiny">Estado del deseo: CUMPLIDO ✓</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="future">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">🔒 Próximamente</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="future-lock">
+        <div class="lock">🔐</div>
+        <h2>Archivo todavía no escrito</h2>
+        <p>Esta parte del sistema no tiene contenido todavía.</p>
+        <p>Creo que hay recuerdos que se ven mucho mejor cuando se viven primero.</p>
+        <p>Más 11:11, más risas, más llamadas, más momentos juntos y alguno que otro beso que ya no tengamos que pedir como deseo.</p>
+        <p><strong>No sé exactamente qué vaya a escribir la vida aquí. Solo sé que me hace mucha ilusión descubrirlo contigo. 🤍</strong></p>
+        <p class="tiny">Estado: esperando próximos capítulos.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="heart">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">💾 Corazón.exe</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="heart-core">♡</div>
+      <div class="card">
+        <h3>Estado del programa</h3>
+        <p>Este programa ya está siendo utilizado por Valentina.</p>
+      </div>
+      <button class="secret-btn" id="secretBtn">Ejecutar análisis profundo</button>
+      <div class="secret" id="secretMsg">
+        Resultado del análisis:<br><br>
+        Usted empezó diciéndome que me amaba, señorita.<br>
+        Ahora se aguanta que la enamore. 🤍
+        <br><br>
+        Porque si algo tengo claro es que quiero seguir conociéndote,
+        seguir sumando recuerdos contigo y descubrir hasta dónde puede llegar esto tan bonito que estamos construyendo.
+        <br><br>
+        <strong>Sin afanes. Pero contigo.</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal" id="whyvalen">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">♡ Por qué tú</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="note">
+        <div class="bigline">Porque sin darme cuenta empezaste a aparecer en mis días.</div>
+        En las cosas que quiero contar, en las canciones que escucho, en las bobadas que me dan risa y hasta en esos momentos en los que simplemente quisiera tenerte cerquita.
+      </div>
+      <div class="card"><h3>Porque contigo puedo ser yo</h3><p>Podemos hablar de algo importante y cinco minutos después estar riéndonos de cualquier estupidez. Y me encanta que contigo ambas cosas se sientan igual de naturales.</p></div>
+      <div class="card"><h3>Porque me importas de verdad</h3><p>No solo quiero estar cuando estás feliz. También quiero ser esa persona con la que puedas sentirte acompañada cuando el día no está siendo tan bonito.</p></div>
+      <div class="card"><h3>Porque me gustas tú</h3><p>No una versión perfecta tuya. Tú cuando estás feliz, cuando estás cansada, cuando te emocionas por algo, cuando te ríes, cuando me cuentas veinte cosas seguidas y cuando simplemente quieres compañía.</p></div>
+      <div class="card"><h3>Y porque...</h3><p>Entre tantas personas que podía conocer, qué bonito que hayas sido tú la que terminó convirtiéndose en alguien tan especial para mí. 🤍</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="randomlove">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">✉️ Mensajes guardados</div><button class="close">×</button></div>
+    <div class="content">
+      <div style="text-align:center;padding:8px 0 18px">
+        <div style="font-size:42px">💌</div>
+        <h2 style="margin:8px 0">Para cuando quieras saber qué pienso de ti</h2>
+        <p class="tiny">Puedes abrirlo todas las veces que quieras.</p>
+      </div>
+      <div class="note" id="loveMessage" style="text-align:center;min-height:130px;display:grid;place-items:center">
+        Toca el botón. Hay cosas que probablemente debería decirte más seguido.
+      </div>
+      <button class="secret-btn" id="loveBtn">Abrir un mensaje 🤍</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="terminal">
+  <div class="window">
+    <div class="winbar"><div class="wintitle">⌨️ Terminal</div><button class="close">×</button></div>
+    <div class="content">
+      <div class="terminal">
+        <div class="term-output" id="termOutput">ValenOS Terminal v1.0
+Escribe "help" para ver comandos disponibles.</div>
+        <div class="term-row">
+          <span class="prompt">valen@os:~$</span>
+          <input class="term-input" id="termInput" autocomplete="off" />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const bootMsgs = [
+    "Cargando recuerdos...",
+    "Sincronizando sonrisas...",
+    "Comprobando nivel de coqueteo...",
+    "Inicializando salchichita.app...",
+    "ValenOS listo."
+  ];
+  let i = 0;
+  const bootMsg = document.getElementById("bootMsg");
+  const msgTimer = setInterval(() => {
+    i++;
+    if(i < bootMsgs.length) bootMsg.textContent = bootMsgs[i];
+  }, 560);
+
+  setTimeout(() => {
+    clearInterval(msgTimer);
+    document.getElementById("boot").classList.remove("active");
+    document.getElementById("desktop").classList.add("active");
+  }, 3000);
+
+  function updateClock(){
+    const d = new Date();
+    document.getElementById("clock").textContent = d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  document.querySelectorAll("[data-open]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById(btn.dataset.open).classList.add("show");
+    });
+  });
+
+  document.querySelectorAll(".close").forEach(btn => {
+    btn.addEventListener("click", () => btn.closest(".modal").classList.remove("show"));
+  });
+
+  document.querySelectorAll(".modal").forEach(modal => {
+    modal.addEventListener("click", e => {
+      if(e.target === modal) modal.classList.remove("show");
+    });
+  });
+
+  document.getElementById("secretBtn").addEventListener("click", () => {
+    document.getElementById("secretMsg").classList.toggle("show");
+  });
+
+  document.getElementById("wishBtn").addEventListener("click", () => {
+    document.getElementById("wishMsg").classList.toggle("show");
+  });
+
+
+  const loveMessages = [
+    "Me gusta que poco a poco te hayas convertido en una de las primeras personas a las que quiero contarle las cosas.",
+    "Hay días normales que se vuelven mucho más bonitos simplemente porque apareces tú.",
+    "No sé si te lo digo suficiente, pero me encanta escucharte hablar de las cosas que te emocionan.",
+    "Qué peligro que tu nombre en una notificación sea capaz de cambiarme el ánimo tan rápido.",
+    "De todas nuestras coincidencias, mi favorita sigue siendo aquel deseo de las 11:11. 🤍",
+    "Me encanta hacerte reír, pero creo que me gusta todavía más ser yo el que termina sonriendo cuando hablamos.",
+    "No necesito que todos nuestros momentos sean extraordinarios. También me gustan los simples, siempre que sean contigo.",
+    "A veces me dan ganas de saltarme la pantalla y simplemente darte un abrazo.",
+    "Tengo una sospecha: todavía nos faltan algunos de nuestros mejores recuerdos.",
+    "Por si algún día lo dudas: sí, señorita, usted me importa muchísimo.",
+    "Si volviera a pedir aquel deseo de las 11:11, probablemente ahora pediría que ese beso no haya sido el último. 🤍"
+  ];
+  let lastLove = -1;
+  document.getElementById("loveBtn").addEventListener("click", () => {
+    let n;
+    do { n = Math.floor(Math.random() * loveMessages.length); } while(n === lastLove && loveMessages.length > 1);
+    lastLove = n;
+    document.getElementById("loveMessage").textContent = loveMessages[n];
+  });
+
+  const output = document.getElementById("termOutput");
+  const input = document.getElementById("termInput");
+
+  const commands = {
+    help: `Comandos:
+help     — mostrar esta ayuda
+status   — estado actual del sistema
+why      — por qué Valen
+future   — consultar próximos capítulos
+1111     — consultar deseo archivado
+sebas    — información del administrador`,
+    status: `Sistema estable.
+Nivel de cariño: alto.
+Nivel de coqueteo: peligrosamente alto.
+Errores críticos: ninguno que quiera corregir.`,
+    why: `Porque contigo las cosas simples se sienten especiales.
+Porque puedo hablar contigo de bobadas y también de cosas importantes.
+Porque me importas muchísimo.
+Y porque, de alguna manera, terminaste siendo una de mis personas favoritas.`,
+    future: `ERROR 409:
+El futuro todavía no existe en la base de datos.
+Sugerencia: vivirlo primero.`,
+    "1111": `11:11 — Registro encontrado.
+Deseo solicitado por: Valen + Sebas
+Coincidencia detectada: 100%
+Deseo: un beso.
+Estado: CUMPLIDO ✓`,
+    sebas: `Administrador del sistema.
+Especialidad: Ingeniería de Sistemas.
+Vulnerabilidad conocida: Valen.`
+  };
+
+  input.addEventListener("keydown", e => {
+    if(e.key === "Enter"){
+      const cmd = input.value.trim().toLowerCase();
+      if(!cmd) return;
+      const res = commands[cmd] || `Comando no encontrado: ${cmd}\nPrueba con "help".`;
+      output.textContent += `\n\nvalen@os:~$ ${cmd}\n${res}`;
+      input.value = "";
+      output.parentElement.scrollTop = output.parentElement.scrollHeight;
+    }
+  });
+</script>
+</body>
+</html>
